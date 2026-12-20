@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f7f7fb" />
+  <title>PLANWISE AI | Architecture workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" data-page="home" aria-label="PLANWISE AI home">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span class="brand-name">planwise<span>.ai</span></span>
+      </a>
+
+      <div class="workspace-label" data-i18n="workspace">WORKSPACE</div>
+      <nav class="nav-list">
+        <button class="nav-item active" data-page="home"><span class="nav-icon">⌂</span><span data-i18n="navHome">Главная</span></button>
+        <button class="nav-item" data-page="analyzer"><span class="nav-icon">⌗</span><span data-i18n="navAnalyzer">Анализ чертежей</span><span class="nav-tag">AI</span></button>
+        <button class="nav-item" data-page="assistant"><span class="nav-icon">✳</span><span data-i18n="navAssistant">AI-архитектор</span></button>
+        <button class="nav-item" data-page="estimate"><span class="nav-icon">▤</span><span data-i18n="navEstimate">Материалы и смета</span></button>
+        <button class="nav-item" data-page="scale"><span class="nav-icon">↗</span><span data-i18n="navScale">Масштабы</span></button>
+        <button class="nav-item" data-page="history"><span class="nav-icon">◷</span><span data-i18n="navHistory">История проектов</span></button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="help-card">
+          <div class="help-icon">✦</div>
+          <strong data-i18n="needHelp">Нужна помощь?</strong>
+          <p data-i18n="helpText">Спроси AI-архитектора о своём проекте.</p>
+          <button class="text-button" data-go="assistant"><span data-i18n="askAssistant">Спросить ассистента</span> <span>↗</span></button>
+        </div>
+        <button class="profile">
+          <span class="avatar">A</span>
+          <span class="profile-copy"><strong>Architect student</strong><small data-i18n="freePlan">Бесплатный план</small></span>
+          <span class="more">•••</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
+        <div class="breadcrumbs"><span>Workspace</span><span class="crumb-slash">/</span><strong id="pageCrumb">Главная</strong></div>
+        <div class="top-actions">
+          <div class="city-select"><span class="pin">⌖</span><select id="citySelect" aria-label="Город"><option>Алматы</option><option>Астана</option><option>Шымкент</option><option>Караганда</option><option>Актобе</option><option>Усть-Каменогорск</option><option>Атырау</option><option>Тараз</option></select></div>
+          <select class="language-select" id="languageSelect" aria-label="Language"><option value="ru">РУС</option><option value="kk">ҚАЗ</option><option value="en">ENG</option></select>
+          <button class="icon-button notification" aria-label="Notifications">♧<i></i></button>
+          <span class="top-avatar">A</span>
+        </div>
+      </header>
+
+      <div class="content" id="content">
+        <section class="page active" id="page-home">
+          <div class="welcome-row">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-dot"></span><span data-i18n="welcomeBack">ТВОЁ АРХИТЕКТУРНОЕ ПРОСТРАНСТВО</span></div>
+              <h1 data-i18n="hello">Проектируй с умом.<br><span>Создавай смелее.</span></h1>
+              <p class="subtitle" data-i18n="homeSubtitle">Все инструменты для архитектурных идей, планировок и расчётов в одном месте.</p>
+            </div>
+            <div class="date-chip"><span>◷</span><span id="todayDate"></span></div>
+          </div>
+
+          <div class="hero-banner">
+            <div class="hero-copy">
+              <div class="hero-pill"><span>✦</span> PLANWISE AI</div>
+              <h2 data-i18n="heroTitle">Твоя идея. Наш интеллект.<br>Точный следующий шаг.</h2>
+              <p data-i18n="heroText">Загрузи план, опиши задачу или рассчитай материалы. Начни проект прямо сейчас.</p>
+              <button class="primary-button" data-go="analyzer"><span data-i18n="startAnalysis">Начать анализ</span><span>↗</span></button>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+              <div class="art-glow"></div>
+              <div class="blueprint">
+                <div class="bp-top"><span>FLOOR PLAN / 01</span><span>1:100</span></div>
+                <div class="bp-plan">
+                  <div class="room room-a"><small>01</small></div><div class="room room-b"><small>02</small></div>
+                  <div class="room room-c"><small>03</small></div><div class="room room-d"><small>04</small></div>
+                  <div class="bp-door"></div>
+                </div>
+                <div class="bp-bottom"><span>AREA</span><strong>124.8 m²</strong><span class="bp-line"></span></div>
+              </div>
+              <div class="floating-note"><span class="note-check">✓</span><span><b>AI analysis</b><small>Ready to explore</small></span></div>
+              <div class="floating-number"><small>DESIGN SCORE</small><strong>94<span>/100</span></strong><i></i></div>
+            </div>
+          </div>
+
+          <div class="section-heading"><div><h2 data-i18n="quickTools">Быстрые инструменты</h2><p data-i18n="quickText">Выбери, с чего хочешь начать</p></div><span class="section-link" data-i18n="allTools">Все инструменты <b>↗</b></span></div>
+          <div class="tool-grid">
+            <button class="tool-card" data-go="analyzer"><span class="tool-icon lilac">⌗</span><span class="tool-title" data-i18n="toolAnalysis">Анализ чертежа</span><span class="tool-desc" data-i18n="toolAnalysisDesc">Проверь планировку с помощью ИИ</span><span class="tool-arrow">↗</span></button>
+            <button class="tool-card" data-go="assistant"><span class="tool-icon peach">✳</span><span class="tool-title" data-i18n="toolAssistant">AI Design Assistant</span><span class="tool-desc" data-i18n="toolAssistantDesc">Обсуди архитектурную идею</span><span class="tool-arrow">↗</span></button>
+            <button class="tool-card" data-go="estimate"><span class="tool-icon mint">▤</span><span class="tool-title" data-i18n="toolEstimate">Расчёт сметы</span><span class="tool-desc" data-i18n="toolEstimateDesc">Оцени бюджет и материалы</span><span class="tool-arrow">↗</span></button>
+            <button class="tool-card" data-go="scale"><span class="tool-icon sky">↗</span><span class="tool-title" data-i18n="toolScale">Конвертер масштаба</span><span class="tool-desc" data-i18n="toolScaleDesc">Переведи размеры чертежа</span><span class="tool-arrow">↗</span></button>
+          </div>
+
+          <div class="lower-grid">
+            <div class="panel recent-panel">
+              <div class="panel-heading"><div><h2 data-i18n="recentProjects">Последние проекты</h2><p data-i18n="recentText">Твои недавние действия появятся здесь</p></div><button class="subtle-button" data-go="history" data-i18n="viewAll">Посмотреть все ↗</button></div>
+              <div class="empty-state"><div class="empty-illustration"><span>▱</span><i>✦</i></div><strong data-i18n="emptyTitle">Пока здесь пусто</strong><p data-i18n="emptyText">Загрузи первый чертёж, чтобы начать историю проектов.</p><button class="outline-button" data-go="analyzer" data-i18n="uploadFirst">Загрузить чертёж <span>＋</span></button></div>
+            </div>
+            <div class="panel tip-panel">
+              <div class="tip-top"><span class="tip-icon">✦</span><span data-i18n="designTip">DESIGN TIP</span></div>
+              <h3 data-i18n="tipTitle">Хорошая планировка начинается с логики движения.</h3>
+              <p data-i18n="tipText">Продумай связи между общественными и приватными зонами до того, как начнёшь детальную проработку помещений.</p>
+              <div class="tip-footer"><span>PLANWISE INSIGHT</span><span>✧</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="page" id="page-analyzer">
+          <div class="page-intro"><div class="eyebrow"><span class="eyebrow-dot"></span> AI WORKSPACE</div><h1 data-i18n="analyzerTitle">Анализ <span>чертежей</span></h1><p data-i18n="analyzerSubtitle">Загрузи архитектурный план и подготовь его к AI-анализу.</p></div>
+          <div class="analyzer-layout">
+            <div class="panel upload-panel">
+              <div class="panel-heading"><div><h2 data-i18n="uploadDrawing">Загрузка чертежа</h2><p data-i18n="uploadHint">Поддерживаются изображения и PDF</p></div><span class="step-number">01 / 02</span></div>
+              <label class="dropzone" id="dropzone" for="fileInput">
+                <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.webp,.pdf" hidden>
+                <span class="upload-symbol">↑</span><strong data-i18n="dropTitle">Перетащи файл сюда</strong><span data-i18n="dropOr">или <u>выбери на устройстве</u></span><small>PNG, JPG, WEBP, PDF · до 20 MB</small>
+              </label>
+              <div class="file-preview" id="filePreview" hidden><span class="file-type">▧</span><span class="file-info"><b id="fileName">plan.png</b><small id="fileSize">0 KB</small></span><button id="removeFile" aria-label="Remove file">×</button></div>
+              <label class="field-label" for="projectType" data-i18n="buildingType">Тип объекта</label>
+              <select class="field" id="projectType"><option value="apartment" data-i18n="apartment">Квартира</option><option value="house" data-i18n="house">Индивидуальный жилой дом</option><option value="public" data-i18n="publicBuilding">Общественное здание</option><option value="other" data-i18n="other">Другое</option></select>
+              <label class="field-label" for="projectNotes" data-i18n="notesLabel">Комментарий к проекту</label>
+              <textarea class="field textarea" id="projectNotes" placeholder="Например: проверь удобство зонирования и связи помещений..." data-i18n-placeholder="notesPlaceholder"></textarea>
+              <button class="primary-button full-button" id="analyzeButton"><span data-i18n="analyzeButton">Подготовить анализ</span><span>✦</span></button>
+              <p class="demo-note" data-i18n="demoNote">Демо-режим: файл остаётся в твоём браузере. AI API пока не подключён.</p>
+            </div>
+            <div class="panel analysis-info">
+              <div class="analysis-visual"><div class="mini-plan"><span></span><span></span><span></span><span></span><i></i></div><div class="scan-line"></div></div>
+              <h2 data-i18n="whatCheck">Что будет проверять AI?</h2>
+              <ul class="check-list"><li><span>✓</span><div><b data-i18n="checkZones">Функциональное зонирование</b><small data-i18n="checkZonesDesc">Логика расположения помещений</small></div></li><li><span>✓</span><div><b data-i18n="checkConnections">Связи помещений</b><small data-i18n="checkConnectionsDesc">Удобство маршрутов и проходов</small></div></li><li><span>✓</span><div><b data-i18n="checkAreas">Площади и пропорции</b><small data-i18n="checkAreasDesc">Анализ размеров помещений</small></div></li><li><span>✓</span><div><b data-i18n="checkAdvice">Рекомендации</b><small data-i18n="checkAdviceDesc">Идеи для улучшения планировки</small></div></li></ul>
+              <div class="privacy-note"><span>⌑</span><p data-i18n="privacyText">Твои проекты приватны. Подключение облачного хранения появится на следующем этапе.</p></div>
+            </div>
+          </div>
+          <div class="panel result-panel" id="resultPanel" hidden><div class="panel-heading"><div><h2 data-i18n="demoResult">Демонстрационный результат</h2><p data-i18n="demoResultText">Это пример интерфейса будущего AI-отчёта.</p></div><span class="result-badge">DEMO</span></div><div class="result-content"><div class="score-circle"><strong>86</strong><small>/100</small></div><div><h3 data-i18n="resultReady">Макет готов к дальнейшей проверке</h3><p data-i18n="resultExplain">После подключения AI здесь появятся найденные проблемы, анализ помещений и персональные рекомендации.</p></div></div></div>
+        </section>
+
+        <section class="page" id="page-assistant">
+          <div class="page-intro"><div class="eyebrow"><span class="eyebrow-dot"></span> YOUR DESIGN PARTNER</div><h1 data-i18n="assistantTitle">AI Design <span>Assistant</span></h1><p data-i18n="assistantSubtitle">Архитектурный собеседник для идей, планировок и проектных решений.</p></div>
+          <div class="chat-panel panel">
+            <div class="chat-header"><div class="assistant-avatar">✳</div><div><b>PLANWISE Assistant</b><small><i></i> <span data-i18n="demoAssistant">Демо-ассистент</span></small></div><span class="chat-model">DESIGN MODE</span></div>
+            <div class="chat-messages" id="chatMessages"><div class="message assistant-message"><div class="message-avatar">✳</div><div class="bubble"><b data-i18n="assistantGreeting">Привет! Я твой AI-архитектор.</b><p data-i18n="assistantGreetingText">Расскажи, над каким проектом работаешь. Помогу с концепцией, функциональным зонированием, планировкой и архитектурными решениями.</p></div></div></div>
+            <div class="suggestions"><button data-prompt="Предложи функциональное зонирование для небольшого жилого дома.">Зонирование дома</button><button data-prompt="Как улучшить естественное освещение в планировке?">Естественное освещение</button><button data-prompt="Помоги сформировать архитектурную концепцию павильона.">Концепция павильона</button></div>
+            <form class="chat-input-row" id="chatForm"><input id="chatInput" placeholder="Напиши свой вопрос..." data-i18n-placeholder="chatPlaceholder" autocomplete="off"><button type="submit" aria-label="Send message">↑</button></form>
+            <div class="chat-disclaimer" data-i18n="chatDemoNote">Демонстрационный режим. Ответы генерируются по шаблону, подключение языковой модели будет позже.</div>
+          </div>
+        </section>
+
+        <section class="page" id="page-estimate">
+          <div class="page-intro"><div class="eyebrow"><span class="eyebrow-dot"></span> PROJECT BUDGET</div><h1 data-i18n="estimateTitle">Материалы <span>и смета</span></h1><p data-i18n="estimateSubtitle">Быстрая предварительная оценка площади и бюджета помещения.</p></div>
+          <div class="panel calculator-panel"><div class="panel-heading"><div><h2 data-i18n="roomParameters">Параметры помещения</h2><p data-i18n="roomParametersText">Введи размеры и выбери тип отделки</p></div><span class="step-number">CALCULATOR</span></div><div class="form-grid"><div><label class="field-label" data-i18n="lengthLabel" for="roomLength">Длина, м</label><input class="field" id="roomLength" type="number" min="0" step="0.1" value="5"></div><div><label class="field-label" data-i18n="widthLabel" for="roomWidth">Ширина, м</label><input class="field" id="roomWidth" type="number" min="0" step="0.1" value="4"></div><div><label class="field-label" data-i18n="heightLabel" for="roomHeight">Высота, м</label><input class="field" id="roomHeight" type="number" min="0" step="0.1" value="2.8"></div><div><label class="field-label" data-i18n="finishLabel" for="finishType">Уровень отделки</label><select class="field" id="finishType"><option value="basic">Базовый</option><option value="standard" selected>Стандарт</option><option value="premium">Премиум</option></select></div></div><button class="primary-button" id="calculateButton"><span data-i18n="calculate">Рассчитать</span><span>↗</span></button><div class="estimate-results"><div class="estimate-stat"><small data-i18n="floorArea">Площадь пола</small><strong id="areaResult">20.0 м²</strong></div><div class="estimate-stat"><small data-i18n="wallArea">Площадь стен</small><strong id="wallResult">50.4 м²</strong></div><div class="estimate-stat highlight-stat"><small data-i18n="budgetEstimate">Ориентировочный бюджет</small><strong id="budgetResult">— ₸</strong></div></div><p class="demo-note" data-i18n="estimateDisclaimer">Оценка условная и не является коммерческой сметой. Цены нужно уточнить по региону и поставщикам.</p></div>
+        </section>
+
+        <section class="page" id="page-scale">
+          <div class="page-intro"><div class="eyebrow"><span class="eyebrow-dot"></span> ARCHITECT TOOL</div><h1 data-i18n="scaleTitle">Конвертер <span>масштаба</span></h1><p data-i18n="scaleSubtitle">Переводи реальные размеры в размеры на чертеже и обратно.</p></div>
+          <div class="panel scale-panel"><div class="panel-heading"><div><h2 data-i18n="scaleCalculator">Расчёт масштаба</h2><p data-i18n="scaleCalculatorText">Укажи масштаб и известный размер</p></div><span class="step-number">1 : N</span></div><div class="scale-form"><div><label class="field-label" for="scaleSelect" data-i18n="scaleLabel">Масштаб</label><select class="field" id="scaleSelect"><option value="20">1:20</option><option value="50">1:50</option><option value="100" selected>1:100</option><option value="125">1:125</option><option value="200">1:200</option><option value="500">1:500</option><option value="1000">1:1000</option></select></div><div><label class="field-label" for="realSize" data-i18n="realSize">Реальный размер, м</label><input class="field" id="realSize" type="number" value="5" min="0" step="0.01"></div></div><div class="scale-result"><span data-i18n="drawingSize">Размер на чертеже</span><strong id="scaleResult">5.00 см</strong><small data-i18n="scaleFormula">Реальный размер ÷ масштаб × 100</small></div><div class="scale-reverse"><label class="field-label" for="drawingSizeInput" data-i18n="drawingSizeInput">Или размер на чертеже, см</label><input class="field" id="drawingSizeInput" type="number" min="0" step="0.1" value="5"><div><span data-i18n="realSizeResult">Реальный размер</span><strong id="realResult">5.00 м</strong></div></div></div>
+        </section>
+
+        <section class="page" id="page-history">
+          <div class="page-intro"><div class="eyebrow"><span class="eyebrow-dot"></span> YOUR WORK</div><h1 data-i18n="historyTitle">История <span>проектов</span></h1><p data-i18n="historySubtitle">Все недавние действия и сохранённые результаты в одном месте.</p></div>
+          <div class="panel history-panel"><div class="panel-heading"><div><h2 data-i18n="yourProjects">Твои проекты</h2><p data-i18n="historyStorage">История этого демо хранится в текущей сессии браузера.</p></div><button class="subtle-button" id="clearHistory" data-i18n="clearHistory">Очистить историю</button></div><div id="historyList" class="history-list"><div class="empty-state"><div class="empty-illustration"><span>◷</span></div><strong data-i18n="historyEmpty">История пока пуста</strong><p data-i18n="historyEmptyText">После первых действий здесь появятся твои проекты.</p></div></div></div>
+        </section>
+      </div>
+      <footer class="footer"><span>© 2026 PLANWISE AI</span><span data-i18n="footerText">Создано для нового поколения архитекторов</span><span>v1.0 · DEMO</span></footer>
+    </main>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="script.js"></script>
+</body>
+</html>
