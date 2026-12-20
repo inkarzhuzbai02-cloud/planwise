@@ -12,6 +12,10 @@ workspace:"WORKSPACE",navHome:"Home",navAnalyzer:"Drawing analysis",navAssistant
 
 const pageNames = {home:{ru:"Главная",kk:"Басты бет",en:"Home"},analyzer:{ru:"Анализ чертежей",kk:"Сызбаларды талдау",en:"Drawing analysis"},assistant:{ru:"AI-архитектор",kk:"AI-сәулетші",en:"AI Architect"},estimate:{ru:"Материалы и смета",kk:"Материалдар мен смета",en:"Materials & estimate"},scale:{ru:"Масштабы",kk:"Масштаб",en:"Scale converter"},history:{ru:"История проектов",kk:"Жобалар тарихы",en:"Project history"}};
 let currentLang = "ru";
+const API_URL = "https://planwise-1-j5hy.onrender.com";
+let chatHistory = [];
+let isChatLoading = false;
+let isAnalyzing = false;
 let selectedFile = null;
 let historyItems = [];
 const $ = (s, root=document) => root.querySelector(s);
