@@ -1,4 +1,5 @@
 import os
+import asyncio
 from typing import Any
 
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
@@ -28,13 +29,23 @@ ALLOWED_MIME_TYPES = {
 }
 
 
-def get_gemini_client() -> genai.Client:
+def generate_gemini_content(contents: Any, config: types.GenerateContentConfig):
+    """Create a fresh Gemini client for one request and close it after completion."""
     if not GEMINI_API_KEY:
         raise HTTPException(
             status_code=500,
             detail="На сервере не задан GEMINI_API_KEY.",
         )
-    return genai.Client(api_key=GEMINI_API_KEY)
+
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    try:
+        return client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=contents,
+            config=config,
+        )
+    finally:
+        client.close()
 
 
 class ChatRequest(BaseModel):
@@ -181,8 +192,7 @@ def chat(payload: ChatRequest):
 {payload.message}
 """
     try:
-        response = get_gemini_client().models.generate_content(
-            model=GEMINI_MODEL,
+        response = generate_gemini_content(
             contents=prompt,
             config=types.GenerateContentConfig(
                 system_instruction=system_instructions(language_name(payload.language)),
@@ -247,8 +257,8 @@ async def analyze_drawing(
 
     try:
         part = types.Part.from_bytes(data=data, mime_type=mime_type)
-        response = get_gemini_client().models.generate_content(
-            model=GEMINI_MODEL,
+        response = await asyncio.to_thread(
+            generate_gemini_content,
             contents=[prompt, part],
             config=types.GenerateContentConfig(
                 system_instruction=system_instructions(language_name(language)),
