@@ -62,7 +62,119 @@ function renderHistory(){
  target.innerHTML=historyItems.map(x=>`<div class="history-entry"><span class="history-entry-icon">✧</span><div class="history-entry-copy"><b>${escapeHTML(x.title)}</b><small>${escapeHTML(x.detail)}</small></div><time>${escapeHTML(x.time)}</time></div>`).join("");
 }
 function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-$("#analyzeButton").addEventListener("click",()=>{
+$("#analyzeButton").addEventListener("click", async () => {
+    if (!selectedFile) {
+        toast("Сначала загрузи чертёж");
+        return;
+    }
+
+    if (isAnalyzing) return;
+
+    const button = $("#analyzeButton");
+    const resultPanel = $("#resultPanel");
+
+    const originalText = button.innerHTML;
+
+    const formData = new FormData();
+
+    formData.append("file", selectedFile);
+    formData.append("language", currentLang);
+    formData.append("city", $("#citySelect").value);
+    formData.append(
+        "notes",
+        $("#projectNotes").value
+    );
+
+    isAnalyzing = true;
+    button.disabled = true;
+    button.textContent = "AI анализирует чертёж...";
+
+    resultPanel.hidden = false;
+
+    resultPanel.innerHTML = `
+        <div class="panel-heading">
+            <div>
+                <h2>PLANWISE AI</h2>
+                <p>Анализ архитектурного чертежа</p>
+            </div>
+        </div>
+        <div class="result-content">
+            <p>Изучаем загруженный файл. Пожалуйста, подожди...</p>
+        </div>
+    `;
+
+    resultPanel.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest"
+    });
+
+    try {
+        const response = await fetch(`${API_URL}/api/analyze`, {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Ошибка анализа");
+        }
+
+        const answer = data.analysis || data.result || data.reply;
+
+        if (!answer) {
+            throw new Error("AI не вернул результат");
+        }
+
+        resultPanel.innerHTML = `
+            <div class="panel-heading">
+                <div>
+                    <h2>Результат PLANWISE AI</h2>
+                    <p>${escapeHTML(selectedFile.name)}</p>
+                </div>
+                <span class="result-badge">AI ANALYSIS</span>
+            </div>
+            <div class="ai-analysis-result"></div>
+        `;
+
+        const resultText = resultPanel.querySelector(
+            ".ai-analysis-result"
+        );
+
+        resultText.textContent = answer;
+
+        resultText.style.whiteSpace = "pre-wrap";
+        resultText.style.lineHeight = "1.8";
+        resultText.style.fontSize = "13px";
+        resultText.style.padding = "20px 5px";
+
+        addHistory(
+            "AI-анализ: " + selectedFile.name,
+            $("#projectType").selectedOptions[0].textContent
+        );
+
+        toast("Анализ успешно завершён!");
+
+    } catch (error) {
+        console.error(error);
+
+        resultPanel.innerHTML = `
+            <div class="panel-heading">
+                <h2>Ошибка анализа</h2>
+            </div>
+            <p class="demo-note"></p>
+        `;
+
+        resultPanel.querySelector("p").textContent = error.message;
+
+        toast("Не удалось проанализировать чертёж");
+
+    } finally {
+        isAnalyzing = false;
+        button.disabled = false;
+        button.innerHTML = originalText;
+    }
+});
  if(!selectedFile){toast(currentLang==="kk"?"Алдымен сызбаны жүкте":"Сначала загрузи чертёж");return}
  const label=$("#projectType").selectedOptions[0].textContent;
  $("#resultPanel").hidden=false;
@@ -78,16 +190,111 @@ function addMessage(text,type){
  const bubble=document.createElement("div");bubble.className="bubble";bubble.textContent=text;
  row.append(avatar,bubble);messages.append(row);messages.scrollTop=messages.scrollHeight;
 }
-function assistantReply(q){
- const s=q.toLowerCase();
- if(s.includes("свет")||s.includes("light")||s.includes("жарық"))return "Для улучшения естественного освещения проверь ориентацию помещений, глубину комнат и расположение окон. Размещай помещения длительного пребывания ближе к фасаду с хорошим дневным светом. Для точного анализа понадобятся план и ориентация по сторонам света.";
- if(s.includes("зон")||s.includes("план")||s.includes("layout")||s.includes("аймақ"))return "Начни с разделения на общественную, приватную и хозяйственную зоны. Сгруппируй помещения по сценариям использования, сократи лишние транзитные проходы и проверь связь кухни, столовой и гостиной. Затем оцени приватность спален и доступ к санузлам.";
- if(s.includes("павильон")||s.includes("концепц")||s.includes("concept"))return "Для павильона сформулируй одну главную идею и переведи её в пространственный приём. Определи сценарий движения посетителя, ключевую точку обзора и связь интерьера с открытым пространством. После этого проверь конструктивную сетку и естественное освещение.";
- return "Хороший вопрос для проектной проработки. Начни с назначения объекта, пользователей и сценариев движения. Затем зафиксируй ограничения участка, ориентацию по сторонам света, функциональные зоны и конструктивную схему. Если пришлёшь размеры или план, разберём решение подробнее. (Демо-ответ)";
-}
-chatForm.addEventListener("submit",e=>{e.preventDefault();const q=chatInput.value.trim();if(!q)return;addMessage(q,"user");chatInput.value="";setTimeout(()=>addMessage(assistantReply(q),"assistant"),350);addHistory("Вопрос AI-архитектору",q.slice(0,70))});
-$$(".suggestions button").forEach(b=>b.addEventListener("click",()=>{chatInput.value=b.dataset.prompt;chatForm.requestSubmit()}));
+function addMessage(text, type) {
+    const row = document.createElement("div");
+    row.className = `message ${type}-message`;
 
+    const avatar = document.createElement("div");
+    avatar.className = "message-avatar";
+    avatar.textContent = type === "user" ? "A" : "✳";
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = text;
+
+    row.append(avatar, bubble);
+    messages.append(row);
+    messages.scrollTop = messages.scrollHeight;
+
+    return bubble;
+}
+
+function setChatLoading(loading) {
+    isChatLoading = loading;
+
+    const button = chatForm.querySelector("button");
+    button.disabled = loading;
+    button.textContent = loading ? "…" : "↑";
+    chatInput.disabled = loading;
+}
+
+async function sendChatMessage(question) {
+    if (isChatLoading) return;
+
+    const q = question.trim();
+    if (!q) return;
+
+    addMessage(q, "user");
+    chatInput.value = "";
+
+    setChatLoading(true);
+
+    const loadingBubble = addMessage(
+        currentLang === "kk" ? "Жауап дайындалуда..." :
+        currentLang === "en" ? "Thinking..." :
+        "PLANWISE AI думает...",
+        "assistant"
+    );
+
+    try {
+        const response = await fetch(`${API_URL}/api/chat`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                message: q,
+                language: currentLang,
+                history: chatHistory
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Ошибка AI");
+        }
+
+        const answer = data.reply || data.response || data.answer;
+
+        if (!answer) {
+            throw new Error("AI вернул пустой ответ");
+        }
+
+        loadingBubble.textContent = answer;
+
+        chatHistory.push(
+            { role: "user", content: q },
+            { role: "assistant", content: answer }
+        );
+
+        chatHistory = chatHistory.slice(-24);
+
+        addHistory("Вопрос AI-архитектору", q.slice(0, 70));
+
+    } catch (error) {
+        loadingBubble.textContent =
+            "Ошибка подключения: " + error.message;
+
+        toast("Не удалось получить ответ от AI");
+        console.error(error);
+
+    } finally {
+        setChatLoading(false);
+        chatInput.focus();
+    }
+}
+
+chatForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    await sendChatMessage(chatInput.value);
+});
+
+$$(".suggestions button").forEach(button => {
+    button.addEventListener("click", () => {
+        sendChatMessage(button.dataset.prompt);
+    });
+});
 function calculateEstimate(){
  const l=+$("#roomLength").value,w=+$("#roomWidth").value,h=+$("#roomHeight").value;
  if(!(l>0&&w>0&&h>0)){toast("Введи корректные размеры");return}
