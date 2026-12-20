@@ -1,83 +1,161 @@
 import os
-import logging
 from typing import Any
 
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
 
-
-# --------------------------------------------------
-# НАСТРОЙКИ
-# --------------------------------------------------
-
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("planwise")
-
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-
-app = FastAPI(
-    title="PLANWISE AI API",
-    description="AI assistant for architectural drawings",
-    version="1.0.0",
-)
+app = FastAPI(title="PLANWISE AI Backend", version="1.1.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "*").split(",") if origin.strip()],
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+ALLOWED_MIME_TYPES = {
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "application/pdf",
+}
 
-# --------------------------------------------------
-# GEMINI CLIENT
-# --------------------------------------------------
 
-def get_gemini_client():
+def get_gemini_client() -> genai.Client:
     if not GEMINI_API_KEY:
         raise HTTPException(
-            status_code=503,
-            detail="GEMINI_API_KEY не настроен в Render Environment.",
+            status_code=500,
+            detail="На сервере не задан GEMINI_API_KEY.",
         )
-
     return genai.Client(api_key=GEMINI_API_KEY)
 
 
-# --------------------------------------------------
-# МОДЕЛИ ЗАПРОСОВ
-# --------------------------------------------------
-
 class ChatRequest(BaseModel):
-    message: str | None = None
-    prompt: str | None = None
-    language: str = "ru"
+    message: str = Field(min_length=1, max_length=12000)
+    language: str = Field(default="ru", max_length=5)
     history: list[dict[str, Any]] = Field(default_factory=list)
 
 
-# --------------------------------------------------
-# ГЛАВНАЯ СТРАНИЦА
-# --------------------------------------------------
+def language_name(language: str) -> str:
+    return {
+        "ru": "русском языке",
+        "kk": "казахском языке",
+        "en": "английском языке",
+    }.get(language.lower(), "русском языке")
+
+
+def system_instructions(language: str) -> str:
+    return f"""
+Ты PLANWISE AI — профессиональный помощник по предварительному анализу архитектурных
+чертежей, планировок и проектных решений. Основная нормативная юрисдикция — Республика
+Казахстан. Отвечай на {language}.
+
+СТИЛЬ ОТВЕТА
+Пиши ясным профессиональным языком. Не используй эмодзи, декоративные символы,
+звёздочки, хештеги, псевдографику и рекламные вступления. Не перегружай ответ
+повторениями. Используй короткие обычные заголовки и абзацы. Не оформляй каждый
+пункт как длинный нумерованный список, если это не требуется пользователю.
+
+ОБЯЗАТЕЛЬНАЯ КЛАССИФИКАЦИЯ ЗАМЕЧАНИЙ
+Разделяй выводы по следующим категориям:
+
+ОПАСНО
+Используй только для подтверждённой по имеющимся данным критической угрозы жизни,
+здоровью, пожарной, конструктивной или эксплуатационной безопасности. Объясняй,
+в чём риск. Не называй решение опасным только из-за неудобства или плохой эргономики.
+
+ТРЕБУЕТ ВНИМАНИЯ
+Используй для вероятного нормативного несоответствия, потенциального технического
+риска или ситуации, для которой не хватает исходных данных.
+
+РЕКОМЕНДУЕТСЯ УЛУЧШИТЬ
+Используй для предложений по удобству, эргономике, функциональному зонированию,
+приватности, акустике, освещению и эксплуатации.
+
+СООТВЕТСТВУЕТ ТРЕБОВАНИЯМ
+Используй только если соответствие конкретному применимому требованию действительно
+проверено по достаточным исходным данным и достоверному тексту нормативного документа.
+
+НОРМАТИВЫ РЕСПУБЛИКИ КАЗАХСТАН
+Учитывай применимые действующие на дату ответа нормативные документы РК, включая
+строительные нормы СН РК, своды правил СП РК, технические регламенты, санитарные,
+пожарные и инженерные требования. Для одноквартирных жилых домов проверяй применимость
+СН РК 3.02-02-2023 и связанных с ним документов, но не считай его автоматически
+применимым ко всем типам объектов.
+
+Не утверждай, что нормативная база подключена к онлайн-поиску или что ты проверил
+актуальную редакцию, если текст документа или надёжный источник не был фактически
+предоставлен в контексте. Не выдумывай номера документов, пункты, редакции, размеры,
+минимальные площади, расстояния и обязательные требования. Если точный пункт нормы
+не подтверждён, напиши: «Точный пункт нормативного документа требует проверки».
+Отделяй нормативное требование от архитектурной рекомендации и собственного вывода.
+Для каждого подтверждённого нормативного замечания указывай название документа,
+обозначение и год, конкретный пункт и суть требования. Если источник недоступен,
+прямо укажи, что нужна проверка по официальной редакции.
+
+ПОРЯДОК АНАЛИЗА
+Учитывай назначение объекта, этажность, габариты, площади, размеры помещений,
+функциональные связи, коридоры и проходы, двери и окна, естественное освещение,
+инсоляцию, вентиляцию, санитарные помещения, котельные и газовое оборудование,
+пожарную безопасность, эвакуацию, несущие конструкции, инженерные системы,
+энергоэффективность и доступность — только в той мере, в какой это можно установить
+по предоставленным материалам.
+
+Для Алматы и других сейсмических районов РК отдельно обращай внимание на необходимость
+проверки сейсмичности площадки, инженерно-геологических условий и конструктивных
+расчётов. Не определяй категорию сейсмичности участка без достоверных исходных данных.
+Не делай вывод о безопасности несущих конструкций только по архитектурному плану.
+
+ДОСТОВЕРНОСТЬ
+Не придумывай размеры, площади, ориентацию по сторонам света, материалы, конструкции,
+инженерные решения или элементы, которые не читаются на чертеже. Если изображение
+нечёткое, обозначь неопределённость. Отличай наблюдение на чертеже от предположения.
+Отсутствие данных не является доказательством нарушения. Не объявляй весь проект
+соответствующим нормам по одному плану. Если данных недостаточно, перечисли, что
+нужно предоставить для проверки.
+
+ФОРМАТ АНАЛИЗА ЧЕРТЕЖА
+Общая характеристика объекта.
+Опасно.
+Требует внимания.
+Рекомендуется улучшить.
+Соответствует требованиям.
+Нормативная проверка РК — таблица или компактный список с документом, пунктом и
+результатом; неподтверждённые пункты не указывай как установленные факты.
+Заключение и первоочередные действия.
+
+Для обычного вопроса пользователя отвечай непосредственно и не навязывай полный
+формат анализа чертежа, если он не нужен.
+""".strip()
+
+
+def format_history(history: list[dict[str, Any]]) -> str:
+    lines: list[str] = []
+    for item in history[-12:]:
+        role = str(item.get("role", "user")).lower()
+        if role not in {"user", "assistant", "model"}:
+            continue
+        content = str(item.get("content", "")).strip()
+        if content:
+            label = "ПОЛЬЗОВАТЕЛЬ" if role == "user" else "PLANWISE AI"
+            lines.append(f"{label}: {content[:3000]}")
+    return "\n".join(lines)
+
 
 @app.get("/")
-async def root():
-    return {
-        "name": "PLANWISE AI API",
-        "status": "ok",
-        "version": "1.0.0",
-    }
+def root():
+    return {"name": "PLANWISE AI API", "status": "ok"}
 
-
-# --------------------------------------------------
-# ПРОВЕРКА СЕРВЕРА
-# --------------------------------------------------
 
 @app.get("/health")
-async def health():
+def health():
     return {
         "status": "ok",
         "gemini_configured": bool(GEMINI_API_KEY),
@@ -85,233 +163,96 @@ async def health():
     }
 
 
-# --------------------------------------------------
-# AI CHAT
-# --------------------------------------------------
-
 @app.post("/api/chat")
-async def chat(request: ChatRequest):
-    message = (request.message or request.prompt or "").strip()
+def chat(payload: ChatRequest):
+    history = format_history(payload.history)
+    prompt = f"""
+{system_instructions(language_name(payload.language))}
 
-    if not message:
-        raise HTTPException(
-            status_code=400,
-            detail="Введите сообщение.",
-        )
+Контекст предыдущего диалога:
+{history or "Предыдущих сообщений нет."}
 
-    language_names = {
-        "ru": "Russian",
-        "kk": "Kazakh",
-        "kz": "Kazakh",
-        "en": "English",
-    }
-
-    language = language_names.get(
-        request.language.lower(),
-        "Russian",
-    )
-
-    prompt_parts = [
-        (
-            "You are PLANWISE AI, an architectural assistant "
-            "for architecture students and young architects. "
-            "Help with architectural design, floor plans, "
-            "building layouts, construction materials, "
-            "spatial planning and architectural standards. "
-            f"Answer in {language}. "
-            "Be clear, practical and structured. "
-            "Do not invent measurements or building regulations. "
-            "If information is missing, say so."
-        )
-    ]
-
-    # История диалога
-    for item in request.history[-12:]:
-        role = str(item.get("role", "user")).lower()
-        content = (
-            item.get("content")
-            or item.get("message")
-            or item.get("text")
-            or ""
-        )
-
-        if not content:
-            continue
-
-        if role in ("assistant", "model"):
-            role_name = "Assistant"
-        else:
-            role_name = "User"
-
-        prompt_parts.append(
-            f"{role_name}: {str(content)[:4000]}"
-        )
-
-    prompt_parts.append(f"User: {message}")
-    full_prompt = "\n\n".join(prompt_parts)
-
+Новое сообщение пользователя:
+{payload.message}
+"""
     try:
-        client = get_gemini_client()
-
-        response = client.models.generate_content(
+        response = get_gemini_client().models.generate_content(
             model=GEMINI_MODEL,
-            contents=full_prompt,
+            contents=prompt,
         )
-
-        answer = response.text
-
-        if not answer:
-            raise ValueError("Gemini вернул пустой ответ.")
-
-        return {
-            "reply": answer,
-            "response": answer,
-            "answer": answer,
-            "status": "success",
-        }
-
+        reply = (response.text or "Не удалось получить текстовый ответ.").strip()
+        return {"reply": reply}
     except HTTPException:
         raise
-
     except Exception as exc:
-        logger.exception("Ошибка при обращении к Gemini Chat")
-
         raise HTTPException(
             status_code=502,
-            detail=f"Ошибка Gemini API: {str(exc)[:700]}",
-        )
+            detail=f"Ошибка Gemini: {str(exc)[:500]}",
+        ) from exc
 
-
-# --------------------------------------------------
-# АНАЛИЗ ЧЕРТЕЖЕЙ
-# --------------------------------------------------
 
 @app.post("/api/analyze")
 async def analyze_drawing(
     file: UploadFile = File(...),
-    language: str = "ru",
-    city: str = "Almaty",
-    notes: str = "",
+    building_type: str = Form("unknown"),
+    notes: str = Form(""),
+    city: str = Form("Алматы"),
+    language: str = Form("ru"),
 ):
-    if not file.filename:
+    mime_type = (file.content_type or "").lower().split(";")[0].strip()
+    if mime_type not in ALLOWED_MIME_TYPES:
         raise HTTPException(
             status_code=400,
-            detail="Файл не выбран.",
+            detail="Поддерживаются PNG, JPG, WEBP и PDF.",
         )
 
-    allowed_types = {
-        "image/jpeg",
-        "image/png",
-        "image/webp",
-        "application/pdf",
-    }
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Файл больше 20 MB.")
+    if not data:
+        raise HTTPException(status_code=400, detail="Файл пустой.")
 
-    content_type = file.content_type or ""
+    prompt = f"""
+{system_instructions(language_name(language))}
 
-    if content_type not in allowed_types:
-        raise HTTPException(
-            status_code=415,
-            detail="Поддерживаются JPG, PNG, WEBP и PDF.",
-        )
+Проведи предварительный анализ приложенного архитектурного чертежа.
+Тип объекта: {building_type or "не указан"}
+Город или регион: {city or "не указан"}
+Дополнительные сведения пользователя: {notes.strip() or "не предоставлены"}
+
+Сначала перечисли только те характеристики, которые действительно читаются на чертеже.
+Затем оцени функциональное зонирование, связи помещений, маршруты движения и
+эргономику. После этого отдельно сформируй категории «ОПАСНО», «ТРЕБУЕТ ВНИМАНИЯ»,
+«РЕКОМЕНДУЕТСЯ УЛУЧШИТЬ» и «СООТВЕТСТВУЕТ ТРЕБОВАНИЯМ».
+
+В нормативной проверке РК не выдумывай номера пунктов и значения. Если нормативный
+текст не предоставлен и точный пункт нельзя достоверно подтвердить, укажи, что
+требуется сверка с официальной действующей редакцией. Не подменяй нормативную
+проверку общими архитектурными рекомендациями.
+
+Не делай выводов о несущей способности, сейсмостойкости, пожарной безопасности,
+газовом оборудовании или полном соответствии проекта нормам, если для этого нет
+необходимых чертежей, расчётов и исходных данных.
+
+В заключении перечисли первоочередные проверки и дополнительные материалы,
+которые нужны для полноценной экспертизы.
+""".strip()
 
     try:
-        file_bytes = await file.read()
-
-        if not file_bytes:
-            raise HTTPException(
-                status_code=400,
-                detail="Загруженный файл пуст.",
-            )
-
-        if len(file_bytes) > 15 * 1024 * 1024:
-            raise HTTPException(
-                status_code=413,
-                detail="Размер файла не должен превышать 15 МБ.",
-            )
-
-        language_names = {
-            "ru": "Russian",
-            "kk": "Kazakh",
-            "kz": "Kazakh",
-            "en": "English",
-        }
-
-        output_language = language_names.get(
-            language.lower(),
-            "Russian",
-        )
-
-        prompt = f"""
-You are PLANWISE AI, an expert architectural drawing assistant.
-
-Analyze the uploaded architectural drawing.
-
-City: {city}
-Additional user notes: {notes}
-
-Your tasks:
-
-1. Identify the visible rooms and spaces.
-2. Describe the functional zoning.
-3. Evaluate the connections between rooms.
-4. Identify visible planning problems.
-5. Check the dimensions only when they are readable.
-6. Give practical architectural recommendations.
-7. Mention accessibility and circulation issues when visible.
-8. Do not invent room dimensions, windows, doors or measurements.
-9. Do not claim compliance with a regulation unless you have
-   enough information to verify it.
-10. Clearly distinguish confirmed observations from assumptions.
-
-Respond in {output_language}.
-
-Structure your answer:
-
-1. GENERAL DESCRIPTION
-2. FUNCTIONAL ZONING
-3. ROOM AND SPACE ANALYSIS
-4. DETECTED PROBLEMS
-5. RECOMMENDATIONS
-6. CONCLUSION
-
-If some details are unreadable, state that clearly.
-"""
-
-        client = get_gemini_client()
-
-        image_part = types.Part.from_bytes(
-            data=file_bytes,
-            mime_type=content_type,
-        )
-
-        response = client.models.generate_content(
+        part = types.Part.from_bytes(data=data, mime_type=mime_type)
+        response = get_gemini_client().models.generate_content(
             model=GEMINI_MODEL,
-            contents=[
-                prompt,
-                image_part,
-            ],
+            contents=[prompt, part],
         )
-
-        answer = response.text
-
-        if not answer:
-            raise ValueError("Gemini не вернул результат анализа.")
-
+        analysis = (response.text or "Не удалось получить анализ.").strip()
         return {
-            "analysis": answer,
-            "result": answer,
-            "reply": answer,
-            "filename": file.filename,
-            "status": "success",
+            "filename": file.filename or "uploaded_file",
+            "analysis": analysis,
         }
-
     except HTTPException:
         raise
-
     except Exception as exc:
-        logger.exception("Ошибка при анализе чертежа")
-
         raise HTTPException(
             status_code=502,
-            detail=f"Ошибка анализа: {str(exc)[:700]}",
-        )
+            detail=f"Ошибка анализа Gemini: {str(exc)[:500]}",
+        ) from exc
