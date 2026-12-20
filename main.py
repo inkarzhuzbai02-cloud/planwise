@@ -1,3 +1,4 @@
+import logging
 import os
 from typing import Optional
 
@@ -124,5 +125,9 @@ async def analyze_drawing(
         }
     except HTTPException:
         raise
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Ошибка анализа Gemini: {str(exc)[:500]}")
+   except Exception as exc:
+    logging.exception("GEMINI CHAT ERROR")
+    raise HTTPException(
+        status_code=502,
+        detail=f"Ошибка Gemini: {str(exc)[:1000]}"
+    )
