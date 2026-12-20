@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -16,8 +17,10 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 # Set GEMINI_MODEL in Render if you want to use another model.
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
-MAX_CHAT_HISTORY_MESSAGES = 16
-MAX_HISTORY_CHARS = 1800
+MAX_CHAT_HISTORY_MESSAGES = 8
+MAX_HISTORY_CHARS = 900
+GEMINI_TIMEOUT_MS = 150_000
+GEMINI_MAX_ATTEMPTS = 2
 ALLOWED_MIME_TYPES = {
     "image/png",
     "image/jpeg",
@@ -210,46 +213,85 @@ def format_history(history: list[dict[str, Any]]) -> str:
     return "\n\n".join(lines)
 
 
-async def generate_with_gemini(contents: Any, language: str) -> str:
-    """Use a request-scoped async client; never share a closed HTTP client across requests."""
+async def generate_with_gemini(
+    contents: Any,
+    language: str,
+    *,
+    max_output_tokens: int = 4096,
+) -> str:
+    """Call Gemini with a request-scoped async transport and bounded retries."""
     if not GEMINI_API_KEY:
         raise HTTPException(
             status_code=503,
             detail="На сервере не настроен GEMINI_API_KEY. Добавьте ключ в Render → Environment.",
         )
 
-    # Keep the parent Client alive for the complete async request. The async transport
-    # is entered and closed in the same FastAPI event loop.
+    # The client is created for this request only. Never cache or reuse a closed client.
     client = genai.Client(
         api_key=GEMINI_API_KEY,
-        http_options=types.HttpOptions(timeout=120_000),
+        http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
     )
     try:
+        last_error: Exception | None = None
         async with client.aio as async_client:
-            response = await async_client.models.generate_content(
-                model=GEMINI_MODEL,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instructions(language_name(language)),
-                    temperature=0.2,
-                    top_p=0.85,
-                    max_output_tokens=7000,
-                ),
-            )
-        answer = (getattr(response, "text", None) or "").strip()
-        if not answer:
-            raise HTTPException(
-                status_code=502,
-                detail="Gemini вернул пустой ответ. Проверьте модель и доступность API-ключа.",
-            )
-        return answer
+            for attempt in range(1, GEMINI_MAX_ATTEMPTS + 1):
+                try:
+                    response = await async_client.models.generate_content(
+                        model=GEMINI_MODEL,
+                        contents=contents,
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_instructions(language_name(language)),
+                            temperature=0.2,
+                            top_p=0.85,
+                            max_output_tokens=max_output_tokens,
+                        ),
+                    )
+
+                    answer = (getattr(response, "text", None) or "").strip()
+                    if not answer:
+                        raise HTTPException(
+                            status_code=502,
+                            detail="Gemini вернул пустой ответ. Попробуйте ещё раз или проверьте модель.",
+                        )
+                    return answer
+
+                except HTTPException:
+                    raise
+                except Exception as exc:
+                    last_error = exc
+                    error_text = str(exc).upper()
+                    status_code = (
+                        getattr(exc, "code", None)
+                        or getattr(exc, "status_code", None)
+                    )
+                    retryable = (
+                        status_code in (500, 502, 503, 504)
+                        or any(code in error_text for code in (
+                            "500 INTERNAL", "502 BAD_GATEWAY",
+                            "503 UNAVAILABLE", "504 DEADLINE_EXCEEDED",
+                            "DEADLINE_EXCEEDED",
+                        ))
+                    )
+
+                    if not retryable or attempt >= GEMINI_MAX_ATTEMPTS:
+                        raise
+
+                    wait_seconds = 2 * attempt
+                    logger.warning(
+                        "Temporary Gemini error (attempt %s/%s); retrying in %s seconds: %s",
+                        attempt, GEMINI_MAX_ATTEMPTS, wait_seconds, exc,
+                    )
+                    await asyncio.sleep(wait_seconds)
+
+        if last_error is not None:
+            raise last_error
+        raise RuntimeError("Gemini request ended without a response.")
+
     finally:
-        # The async transport has already been closed by its context manager.
-        # Close the sync transport too, without reusing this Client elsewhere.
         try:
             client.close()
         except Exception:
-            logger.exception("Failed to close Gemini sync client")
+            logger.exception("Failed to close Gemini client")
 
 
 @app.get("/")
@@ -277,14 +319,24 @@ async def chat(payload: ChatRequest):
         f"{payload.message.strip()}"
     )
     try:
-        reply = await generate_with_gemini(contents, payload.language)
+        reply = await generate_with_gemini(contents, payload.language, max_output_tokens=2048)
         return {"reply": reply}
     except HTTPException:
         raise
     except Exception as exc:
         logger.exception("Gemini chat request failed")
         message = str(exc)
-        if "429" in message or "RESOURCE_EXHAUSTED" in message:
+        if "504" in message or "DEADLINE_EXCEEDED" in message:
+            raise HTTPException(
+                status_code=504,
+                detail="Gemini не успел обработать запрос. Попробуйте ещё раз; для чертежа можно загрузить PDF меньшего размера или изображение отдельного листа.",
+            ) from exc
+        elif "503" in message or "UNAVAILABLE" in message:
+            raise HTTPException(
+                status_code=503,
+                detail="Сервис Gemini временно перегружен. Подождите немного и повторите запрос.",
+            ) from exc
+        elif "429" in message or "RESOURCE_EXHAUSTED" in message:
             detail = "Превышен лимит запросов Gemini. Подождите немного и попробуйте снова."
         elif "401" in message or "403" in message or "API_KEY" in message:
             detail = "Gemini отклонил API-ключ. Проверьте GEMINI_API_KEY в настройках Render."
@@ -362,7 +414,7 @@ async def analyze_drawing(
 
     try:
         image_part = types.Part.from_bytes(data=data, mime_type=mime_type)
-        analysis = await generate_with_gemini([drawing_prompt, image_part], language)
+        analysis = await generate_with_gemini([drawing_prompt, image_part], language, max_output_tokens=4096)
         return {
             "filename": safe_filename,
             "analysis": analysis,
@@ -372,7 +424,17 @@ async def analyze_drawing(
     except Exception as exc:
         logger.exception("Gemini drawing analysis failed; filename=%s; mime=%s; bytes=%s", safe_filename, mime_type, len(data))
         message = str(exc)
-        if "429" in message or "RESOURCE_EXHAUSTED" in message:
+        if "504" in message or "DEADLINE_EXCEEDED" in message:
+            raise HTTPException(
+                status_code=504,
+                detail="Gemini не успел проанализировать файл. Попробуйте ещё раз или загрузите отдельный лист в PNG/JPG с более высоким качеством и меньшим размером.",
+            ) from exc
+        elif "503" in message or "UNAVAILABLE" in message:
+            raise HTTPException(
+                status_code=503,
+                detail="Сервис Gemini временно перегружен. Подождите немного и повторите анализ.",
+            ) from exc
+        elif "429" in message or "RESOURCE_EXHAUSTED" in message:
             detail = "Превышен лимит запросов Gemini. Подождите немного и повторите анализ."
         elif "401" in message or "403" in message or "API_KEY" in message:
             detail = "Gemini отклонил API-ключ. Проверьте GEMINI_API_KEY в настройках Render."
@@ -383,4 +445,3 @@ async def analyze_drawing(
         raise HTTPException(status_code=502, detail=detail) from exc
     finally:
         await file.close()
-
